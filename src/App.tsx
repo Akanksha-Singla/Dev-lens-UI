@@ -5,6 +5,9 @@ import Dashboard from "./pages/Dashboard";
 import DashboardLayout from "./layouts/DashboardLayout";
 import Repositories from "./pages/Repository";
 import ErrorBoundary from "./components/ErrorBoundary";
+import Login from "./pages/Login";
+import RequireAuth from "./components/RequireAuth";
+import { AuthProvider } from "./context/AuthContext";
 
 const RepositoryDetails = lazy(() => import("./pages/RepositoryDetails"));
 const CodebaseAsk = lazy(() => import("./pages/CodebaseAsk"));
@@ -28,18 +31,23 @@ function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Navigate replace to="/dashboard" />} />
-            <Route element={<DashboardLayout theme={theme} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} />}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/repositories" element={<Repositories />} />
-              <Route path="/repositories/:id" element={<Suspense fallback={<div className="route-loading"><span className="spin-dot" /> Loading view…</div>}><RepositoryDetails /></Suspense>} />
-              <Route path="/ask" element={<Suspense fallback={<div className="route-loading"><span className="spin-dot" /> Loading view…</div>}><CodebaseAsk /></Suspense>} />
-            </Route>
-            <Route path="*" element={<Navigate replace to="/dashboard" />} />
-          </Routes>
-        </BrowserRouter>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/" element={<Navigate replace to="/dashboard" />} />
+              <Route element={<RequireAuth />}>
+                <Route element={<DashboardLayout theme={theme} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/repositories" element={<Repositories />} />
+                <Route path="/repositories/:id" element={<Suspense fallback={<div className="route-loading"><span className="spin-dot" /> Loading view…</div>}><RepositoryDetails /></Suspense>} />
+                <Route path="/ask" element={<Suspense fallback={<div className="route-loading"><span className="spin-dot" /> Loading view…</div>}><CodebaseAsk /></Suspense>} />
+                </Route>
+              </Route>
+              <Route path="*" element={<Navigate replace to="/dashboard" />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );

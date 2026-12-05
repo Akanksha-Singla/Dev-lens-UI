@@ -1,10 +1,30 @@
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, CalendarDays, Database, ExternalLink, GitBranch, LoaderCircle, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import StatusBadge from "../components/StatusBadge";
 import { deleteRepository, getIndexingStatus, getRepositoryById, startIndexing } from "../services/repositoryService";
+import { getGitHubLoginUrl } from "../services/authService";
 
 const ACTIVE_JOB_STATES = ["pending", "queued", "waiting", "processing", "indexing"];
+
+function formatIndexError(error: string | null | undefined) {
+  if (!error) return null;
+  const normalized = error.toLowerCase();
+  if (normalized.includes("404") || normalized.includes("not found")) {
+    return "GitHub could not find this repository. Check access or reconnect your GitHub account.";
+  }
+  if (normalized.includes("403") || normalized.includes("denied")) {
+    return "GitHub denied access. Re-authenticate to refresh repository permissions.";
+  }
+  if (normalized.includes("rate limit") || normalized.includes("429")) {
+    return "GitHub rate limit reached. Wait a few minutes, then try re-indexing.";
+  }
+  if (normalized.includes("token_encryption_key")) {
+    return "Server encryption is not configured. Set TOKEN_ENCRYPTION_KEY in the backend .env, restart the API and worker, then try again.";
+  }
+  return error;
+}
 
 function RepositoryDetails() {
   const { id = "" } = useParams();
@@ -41,6 +61,17 @@ function RepositoryDetails() {
     },
   });
 
+  const lastSyncedJobStatus = useRef<string | null>(null);
+  useEffect(() => {
+    const status = jobQuery.data?.status?.toLowerCase();
+    if (!status || status === lastSyncedJobStatus.current) return;
+    if (status === "completed" || status === "failed") {
+      lastSyncedJobStatus.current = status;
+      void queryClient.invalidateQueries({ queryKey: ["repository", repositoryId] });
+      void queryClient.invalidateQueries({ queryKey: ["repositories"] });
+    }
+  }, [jobQuery.data?.status, queryClient, repositoryId]);
+
   if (repositoryQuery.isLoading) {
     return <div className="page-stack"><div className="skeleton skeleton-line wide" /><div className="skeleton detail-skeleton" /><div className="skeleton detail-skeleton short" /></div>;
   }
@@ -49,9 +80,16 @@ function RepositoryDetails() {
   }
 
   const job = jobQuery.data;
-  const isIndexing = ACTIVE_JOB_STATES.includes(repository.status.toLowerCase()) || ACTIVE_JOB_STATES.includes(job?.status.toLowerCase() ?? "");
+  const jobStatus = job?.status?.toLowerCase() ?? "";
+  const repoStatus = repository.status.toLowerCase();
+  const jobTerminal = jobStatus === "failed" || jobStatus === "completed";
+  const isIndexing =
+    !jobTerminal &&
+    (ACTIVE_JOB_STATES.includes(repoStatus) || ACTIVE_JOB_STATES.includes(jobStatus));
   const hasProgress = !!job && (job.total_files > 0 || isIndexing);
   const progress = job?.total_files ? Math.min(100, Math.round((job.files_processed / job.total_files) * 100)) : job?.status === "completed" ? 100 : 0;
+  const indexErrorMessage = formatIndexError(job?.error);
+  const showReauth = job?.status === "failed" && !!indexErrorMessage && (indexErrorMessage.includes("access") || indexErrorMessage.includes("Re-authenticate"));
 
   function handleDelete() {
     if (!repository) return;
@@ -89,7 +127,14 @@ function RepositoryDetails() {
               <div className="progress-numbers"><strong>{job?.files_processed ?? 0}<span> / {job?.total_files ?? 0}</span></strong><small>files processed</small></div>
               <div className="progress-track" role="progressbar" aria-label="Indexing progress" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }} /></div>
               <div className="progress-caption"><span>{job?.status === "completed" ? "Indexing complete" : job?.status === "failed" ? "Indexing stopped" : "Scanning and embedding source files"}</span><strong>{progress}%</strong></div>
-              {job?.error && <div className="inline-alert" role="alert">{job.error}</div>}
+              {indexErrorMessage && (
+                <div className="inline-alert" role="alert">
+                  {indexErrorMessage}
+                  {showReauth && (
+                    <a className="text-button" href={getGitHubLoginUrl()}>Re-authenticate GitHub</a>
+                  )}
+                </div>
+              )}
               {isIndexing && <p className="poll-note"><span className="live-dot" /> Updating automatically</p>}
             </>
           ) : (
@@ -102,7 +147,7 @@ function RepositoryDetails() {
           <div className="section-heading"><div><span className="eyebrow">AT A GLANCE</span><h2>Repository details</h2></div><a className="icon-button mini-icon" href={repository.url} target="_blank" rel="noreferrer" aria-label="Open repository on GitHub"><ArrowUpRight size={17} /></a></div>
           <dl className="metadata-list">
             <div><dt><GitBranch size={15} /> Default branch</dt><dd>{repository.default_branch || "Not set"}</dd></div>
-            <div><dt><Database size={15} /> GitHub ID</dt><dd>#{repository.github_repo_id}</dd></div>
+            <div><dt><Database size={15} /> Visibility</dt><dd>{repository.is_private ? "Private" : "Public"}</dd></div>
             <div><dt><CalendarDays size={15} /> Connected</dt><dd>{new Date(repository.created_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</dd></div>
             <div><dt><RefreshCw size={15} /> Last indexed</dt><dd>{repository.last_indexed_at ? new Date(repository.last_indexed_at).toLocaleString() : "Never"}</dd></div>
           </dl>

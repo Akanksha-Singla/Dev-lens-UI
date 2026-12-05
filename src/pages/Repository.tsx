@@ -32,7 +32,7 @@ function Repositories() {
               <div className="repository-card-top"><span className="repo-mark repo-mark-large">{repository.name.slice(0, 2).toUpperCase()}</span><StatusBadge status={repository.status} /></div>
               <div className="repository-card-title"><h2>{repository.name}</h2><a className="icon-button mini-icon" href={repository.url} target="_blank" rel="noreferrer" aria-label={`Open ${repository.full_name} on GitHub`}><ArrowUpRight size={16} /></a></div>
               <p className="repo-fullname">{repository.full_name}</p>
-              <div className="repository-meta"><span><GitBranch size={14} /> {repository.default_branch || "Default branch"}</span><span>#{repository.github_repo_id}</span></div>
+              <div className="repository-meta"><span><GitBranch size={14} /> {repository.default_branch || "Default branch"}</span><span>{repository.is_private ? "Private" : "Public"}</span></div>
               <div className="repository-card-footer"><span>{repository.last_indexed_at ? `Indexed ${new Date(repository.last_indexed_at).toLocaleDateString()}` : "Not indexed yet"}</span><Link className="text-link" to={`/repositories/${repository.id}`}>View details <span aria-hidden="true">↗</span></Link></div>
             </article>
           ))}

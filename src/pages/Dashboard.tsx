@@ -5,8 +5,10 @@ import ConnectRepositoryModal from "../components/ConnectRepositoryModal";
 import { useState } from "react";
 import { getRepositories } from "../services/repositoryService";
 import StatusBadge from "../components/StatusBadge";
+import { useAuth } from "../context/AuthContext";
 
 function Dashboard() {
+  const { user } = useAuth();
   const [showModal, setShowModal] = useState(false);
   const { data: repositories = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["repositories"],
@@ -14,6 +16,7 @@ function Dashboard() {
   });
   const indexed = repositories.filter((repository) => repository.status === "indexed").length;
   const indexing = repositories.filter((repository) => repository.status === "indexing").length;
+  const failed = repositories.filter((repository) => repository.status === "failed");
   const metrics = [
     { label: "Repositories", value: isLoading ? "--" : repositories.length, icon: FolderGit2, note: "Connected to workspace", tone: "green" },
     { label: "Indexed", value: isLoading ? "--" : indexed, icon: Database, note: "Ready for questions", tone: "lime" },
@@ -26,7 +29,7 @@ function Dashboard() {
         <div>
           <span className="eyebrow">{new Intl.DateTimeFormat(undefined, { weekday: "long", day: "2-digit", month: "long", year: "numeric" }).format(new Date()).toUpperCase()}</span>
           <h1>Your code, in focus.</h1>
-          <p>A clearer picture of what is happening across your codebases.</p>
+          <p>{user?.githubUsername ? `Welcome back, ${user.githubUsername}.` : "A clearer picture of what is happening across your codebases."}</p>
         </div>
         <button className="button button-primary" onClick={() => setShowModal(true)}><Plus size={17} /> Connect repository</button>
       </div>
@@ -34,6 +37,13 @@ function Dashboard() {
       {isError ? (
         <div className="page-alert" role="alert"><span>{error instanceof Error ? error.message : "Repositories could not be loaded."}</span><button className="text-button" onClick={() => void refetch()}>Try again</button></div>
       ) : null}
+
+      {failed.length > 0 && (
+        <section className="page-alert" role="alert">
+          <span>{failed.length} {failed.length === 1 ? "repository needs" : "repositories need"} attention after a failed index.</span>
+          <Link className="text-button" to={`/repositories/${failed[0].id}`}>View details</Link>
+        </section>
+      )}
 
       <section className="metrics-grid" aria-label="Workspace statistics">
         {metrics.map((metric) => {
