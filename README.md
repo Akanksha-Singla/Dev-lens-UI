@@ -26,3 +26,7 @@ The Vite dev server proxies `/api` to `http://localhost:3000` and sends cookies 
 ## Connect repository
 
 Use **Connect repository** to pick a repo from your GitHub account (no manual repository ID). The backend stores canonical metadata and enqueues indexing automatically.
+
+## Documentation
+
+For routes, pages, services, React Query patterns, and user flows, see [docs/working-and-flow.md](docs/working-and-flow.md). The full backend indexing and RAG pipeline is documented in [devlens-backend/docs/working-and-flow.md](../devlens-backend/docs/working-and-flow.md).

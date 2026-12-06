@@ -470,6 +470,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .repo-vis-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; background: var(--surface); font-size: 9px; color: var(--muted); }
 .repo-vis-badge.private { color: var(--ink); }
 .repo-picker-empty { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 24px; color: var(--muted); font-size: 12px; }
+.dashboard-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ask-context-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.context-mode-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.context-mode-toggle button { padding: 8px 12px; border: 0; background: var(--surface-muted); font: inherit; cursor: pointer; }
+.context-mode-toggle button.is-active { background: var(--accent); color: var(--surface); }
+.impact-search { display: flex; gap: 8px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.impact-search input { flex: 1; border: 0; background: transparent; font: inherit; }
+.impact-list { margin: 12px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+.impact-list li { margin-bottom: 6px; }
+.sync-toggle { display: flex; gap: 8px; align-items: center; margin: 10px 0; font-size: 12px; }
+.detail-inline-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 @media (max-width: 900px) {
   .login-grid { grid-template-columns: 1fr; padding-top: 28px; }

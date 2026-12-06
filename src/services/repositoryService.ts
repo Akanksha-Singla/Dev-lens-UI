@@ -13,6 +13,35 @@ export interface Repository {
   last_indexed_at: string | null;
   created_at: string;
   updated_at: string;
+  indexed_commit_sha?: string | null;
+  sync_enabled?: boolean;
+  last_sync_check_at?: string | null;
+  index_stale?: boolean;
+}
+
+export interface SyncStatus {
+  indexedCommitSha: string | null;
+  remoteHeadSha: string | null;
+  indexStale: boolean;
+  syncEnabled: boolean;
+  lastSyncCheckAt: string | null;
+}
+
+export interface RepositoryRef {
+  id: number;
+  repository_id: number;
+  ref_name: string;
+  commit_sha: string | null;
+  status: string;
+  last_indexed_at: string | null;
+}
+
+export interface OnboardingPrompt {
+  id: number;
+  title: string;
+  question: string;
+  category: string;
+  sort_order: number;
 }
 
 export interface IndexingJob {
@@ -33,6 +62,9 @@ export interface CodeSource {
   end_line: number;
   similarity: number;
   content: string;
+  repository_label?: string;
+  repository_url?: string;
+  default_branch?: string;
 }
 
 export interface CodeAnswer {
@@ -90,7 +122,48 @@ export async function deleteRepository(repositoryId: number) {
   return unwrap(response.data);
 }
 
-export async function askCodebase(repositoryId: number, question: string) {
-  const response = await api.post<CodeAnswer>("/llm/ask", { repositoryId, question });
+export async function getSyncStatus(repositoryId: number) {
+  const response = await api.get<ApiEnvelope<SyncStatus>>(`/repositories/${repositoryId}/sync-status`);
+  return unwrap(response.data);
+}
+
+export async function patchSyncEnabled(repositoryId: number, syncEnabled: boolean) {
+  const response = await api.patch<ApiEnvelope<{ repositoryId: number; syncEnabled: boolean }>>(
+    `/repositories/${repositoryId}/sync`,
+    { syncEnabled },
+  );
+  return unwrap(response.data);
+}
+
+export async function triggerSyncNow(repositoryId: number) {
+  const response = await api.post<ApiEnvelope<unknown>>(`/repositories/${repositoryId}/sync-now`, {});
+  return unwrap(response.data);
+}
+
+export async function getRepositoryRefs(repositoryId: number) {
+  const response = await api.get<ApiEnvelope<RepositoryRef[]>>(`/repositories/${repositoryId}/refs`);
+  return unwrap(response.data);
+}
+
+export async function indexRepositoryRef(repositoryId: number, ref: string) {
+  const response = await api.post<ApiEnvelope<{ repositoryId: number; ref: string; jobId: string }>>(
+    `/repositories/${repositoryId}/index-ref`,
+    { ref },
+  );
+  return unwrap(response.data);
+}
+
+export async function getOnboardingPrompts(repositoryId: number) {
+  const response = await api.get<ApiEnvelope<{ prompts: OnboardingPrompt[] }>>(
+    `/repositories/${repositoryId}/onboarding`,
+  );
+  return unwrap(response.data).prompts;
+}
+
+export async function askCodebase(
+  question: string,
+  options: { repositoryId?: number; workspaceId?: number; ref?: string },
+) {
+  const response = await api.post<CodeAnswer>("/llm/ask", { question, ...options });
   return response.data;
 }
