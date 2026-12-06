@@ -3,7 +3,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpRight, CalendarDays, Database, ExternalLink, GitBranch, LoaderCircle, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import StatusBadge from "../components/StatusBadge";
-import { deleteRepository, getIndexingStatus, getRepositoryById, startIndexing } from "../services/repositoryService";
+import {
+  deleteRepository,
+  getIndexingStatus,
+  getRepositoryById,
+  getRepositoryRefs,
+  getSyncStatus,
+  indexRepositoryRef,
+  patchSyncEnabled,
+  startIndexing,
+  triggerSyncNow,
+} from "../services/repositoryService";
 import { getGitHubLoginUrl } from "../services/authService";
 
 const ACTIVE_JOB_STATES = ["pending", "queued", "waiting", "processing", "indexing"];
@@ -51,6 +61,35 @@ function RepositoryDetails() {
         queryClient.invalidateQueries({ queryKey: ["indexing-status", repositoryId] }),
         queryClient.invalidateQueries({ queryKey: ["repositories"] }),
       ]);
+    },
+  });
+  const syncStatusQuery = useQuery({
+    queryKey: ["sync-status", repositoryId],
+    queryFn: () => getSyncStatus(repositoryId),
+    enabled: !!repository,
+    refetchInterval: 60_000,
+  });
+  const refsQuery = useQuery({
+    queryKey: ["refs", repositoryId],
+    queryFn: () => getRepositoryRefs(repositoryId),
+    enabled: !!repository,
+  });
+  const syncNowMutation = useMutation({
+    mutationFn: () => triggerSyncNow(repositoryId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["sync-status", repositoryId] });
+      void queryClient.invalidateQueries({ queryKey: ["indexing-status", repositoryId] });
+    },
+  });
+  const syncToggleMutation = useMutation({
+    mutationFn: (syncEnabled: boolean) => patchSyncEnabled(repositoryId, syncEnabled),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["sync-status", repositoryId] }),
+  });
+  const indexRefMutation = useMutation({
+    mutationFn: (ref: string) => indexRepositoryRef(repositoryId, ref),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["refs", repositoryId] });
+      void queryClient.invalidateQueries({ queryKey: ["indexing-status", repositoryId] });
     },
   });
   const removeMutation = useMutation({
@@ -141,6 +180,42 @@ function RepositoryDetails() {
             <div className="progress-empty"><span className="empty-icon"><Database size={19} /></span><h3>Ready to index</h3><p>Start an index to make this codebase searchable in Q&A.</p><button className="text-button" onClick={() => indexMutation.mutate()} disabled={indexMutation.isPending}><Play size={14} /> Start indexing</button></div>
           )}
           {jobQuery.isError && !isIndexing && <p className="muted-copy">Progress details are not available yet.</p>}
+        </section>
+
+        <section className="detail-panel">
+          <div className="section-heading"><span className="eyebrow">SYNC</span><h2>Index freshness</h2></div>
+          {syncStatusQuery.data && (
+            <p className="muted-copy">
+              Indexed <code>{syncStatusQuery.data.indexedCommitSha?.slice(0, 7) ?? "—"}</code>
+              {" · "}remote <code>{syncStatusQuery.data.remoteHeadSha?.slice(0, 7) ?? "—"}</code>
+              {syncStatusQuery.data.indexStale && <strong> · STALE</strong>}
+            </p>
+          )}
+          <label className="sync-toggle">
+            <input
+              type="checkbox"
+              checked={syncStatusQuery.data?.syncEnabled ?? true}
+              onChange={(e) => syncToggleMutation.mutate(e.target.checked)}
+            />
+            Auto-sync (poll)
+          </label>
+          <div className="detail-inline-actions">
+            <button className="button button-secondary" type="button" onClick={() => syncNowMutation.mutate()} disabled={syncNowMutation.isPending}>Sync now</button>
+            <Link className="button button-secondary" to={`/repositories/${repositoryId}/impact`}>Impact map</Link>
+          </div>
+          <ul className="impact-list">
+            {refsQuery.data?.map((ref) => (
+              <li key={ref.id}>
+                <strong>{ref.ref_name}</strong> — {ref.status}
+                {ref.status !== "indexed" && (
+                  <button className="text-button" type="button" onClick={() => indexRefMutation.mutate(ref.ref_name)}>Index</button>
+                )}
+              </li>
+            ))}
+            {refsQuery.data?.length === 0 && (
+              <li><button className="text-button" type="button" onClick={() => indexRefMutation.mutate(repository.default_branch)}>Index {repository.default_branch}</button></li>
+            )}
+          </ul>
         </section>
 
         <section className="detail-panel metadata-panel">

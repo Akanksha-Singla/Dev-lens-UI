@@ -2,25 +2,29 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, ArrowDownRight, ArrowUpRight, Database, FolderGit2, MessageSquareText, Plus, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import ConnectRepositoryModal from "../components/ConnectRepositoryModal";
+import WorkspaceModal from "../components/WorkspaceModal";
 import { useState } from "react";
 import { getRepositories } from "../services/repositoryService";
+import { listWorkspaces } from "../services/workspaceService";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 
 function Dashboard() {
   const { user } = useAuth();
   const [showModal, setShowModal] = useState(false);
+  const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
   const { data: repositories = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["repositories"],
     queryFn: () => getRepositories(),
   });
+  const workspacesQuery = useQuery({ queryKey: ["workspaces"], queryFn: listWorkspaces });
   const indexed = repositories.filter((repository) => repository.status === "indexed").length;
-  const indexing = repositories.filter((repository) => repository.status === "indexing").length;
+  const stale = repositories.filter((repository) => repository.index_stale).length;
   const failed = repositories.filter((repository) => repository.status === "failed");
   const metrics = [
     { label: "Repositories", value: isLoading ? "--" : repositories.length, icon: FolderGit2, note: "Connected to workspace", tone: "green" },
     { label: "Indexed", value: isLoading ? "--" : indexed, icon: Database, note: "Ready for questions", tone: "lime" },
-    { label: "In progress", value: isLoading ? "--" : indexing, icon: Activity, note: "Currently indexing", tone: "orange" },
+    { label: "Stale", value: isLoading ? "--" : stale, icon: Activity, note: "Behind remote HEAD", tone: "orange" },
   ];
 
   return (
@@ -31,8 +35,17 @@ function Dashboard() {
           <h1>Your code, in focus.</h1>
           <p>{user?.githubUsername ? `Welcome back, ${user.githubUsername}.` : "A clearer picture of what is happening across your codebases."}</p>
         </div>
-        <button className="button button-primary" onClick={() => setShowModal(true)}><Plus size={17} /> Connect repository</button>
+        <div className="dashboard-actions">
+          <button className="button button-secondary" type="button" onClick={() => setShowWorkspaceModal(true)}>+ Workspace</button>
+          <button className="button button-primary" onClick={() => setShowModal(true)}><Plus size={17} /> Connect repository</button>
+        </div>
       </div>
+
+      {stale > 0 && (
+        <section className="page-alert" role="status">
+          <span>{stale} {stale === 1 ? "repository is" : "repositories are"} behind GitHub. Open details to sync.</span>
+        </section>
+      )}
 
       {isError ? (
         <div className="page-alert" role="alert"><span>{error instanceof Error ? error.message : "Repositories could not be loaded."}</span><button className="text-button" onClick={() => void refetch()}>Try again</button></div>
@@ -92,6 +105,22 @@ function Dashboard() {
           )}
         </div>
 
+        <aside className="section-block">
+          <div className="section-heading"><span className="eyebrow">WORKSPACES</span><h2>Cross-repo Q&amp;A</h2></div>
+          {workspacesQuery.data?.length ? (
+            <div className="repo-list">
+              {workspacesQuery.data.slice(0, 3).map((ws) => (
+                <Link className="repo-row" key={ws.id} to={`/ask?workspaceId=${ws.id}`}>
+                  <span className="repo-row-main"><strong>{ws.name}</strong><small>{ws.repository_count} repositories</small></span>
+                  <ArrowUpRight className="row-arrow" size={16} />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <button className="button button-secondary" type="button" onClick={() => setShowWorkspaceModal(true)}>Create workspace</button>
+          )}
+        </aside>
+
         <aside className="ask-promo">
           <div className="promo-topline"><span className="promo-orbit"><Sparkles size={19} /></span><span>DEVLENS AI</span><span className="promo-ready"><i /> READY</span></div>
           <h2>Meet the codebase halfway.</h2>
@@ -101,6 +130,7 @@ function Dashboard() {
         </aside>
       </section>
       {showModal && <ConnectRepositoryModal onClose={() => setShowModal(false)} />}
+      {showWorkspaceModal && <WorkspaceModal onClose={() => setShowWorkspaceModal(false)} />}
     </div>
   );
 }

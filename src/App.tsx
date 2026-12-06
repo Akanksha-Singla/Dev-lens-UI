@@ -11,6 +11,7 @@ import { AuthProvider } from "./context/AuthContext";
 
 const RepositoryDetails = lazy(() => import("./pages/RepositoryDetails"));
 const CodebaseAsk = lazy(() => import("./pages/CodebaseAsk"));
+const ImpactPage = lazy(() => import("./pages/ImpactPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,6 +42,7 @@ function App() {
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/repositories" element={<Repositories />} />
                 <Route path="/repositories/:id" element={<Suspense fallback={<div className="route-loading"><span className="spin-dot" /> Loading view…</div>}><RepositoryDetails /></Suspense>} />
+                <Route path="/repositories/:id/impact" element={<Suspense fallback={<div className="route-loading"><span className="spin-dot" /> Loading view…</div>}><ImpactPage /></Suspense>} />
                 <Route path="/ask" element={<Suspense fallback={<div className="route-loading"><span className="spin-dot" /> Loading view…</div>}><CodebaseAsk /></Suspense>} />
                 </Route>
               </Route>
